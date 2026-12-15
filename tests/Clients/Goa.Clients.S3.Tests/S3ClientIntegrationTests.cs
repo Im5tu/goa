@@ -239,7 +239,9 @@ public class S3ClientIntegrationTests
         // Assert
         await Assert.That(result.IsError).IsFalse();
         await Assert.That(result.Value.ContentLength).IsEqualTo(body.Length);
-        await Assert.That(result.Value.Body).IsEquivalentTo(body);
+        // SequenceEqual rather than IsEquivalentTo: TUnit compares a collection element by element through
+        // its assertion machinery, which takes over a minute for 4 MB.
+        await Assert.That(result.Value.Body.AsSpan().SequenceEqual(body)).IsTrue();
     }
 
     [Test]

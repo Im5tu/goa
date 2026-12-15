@@ -25,12 +25,33 @@ cd goa
 # Build the solution
 dotnet build
 
-# Run tests (requires Docker for LocalStack integration tests)
-docker pull localstack/localstack:latest
+# Run tests
 dotnet test
 ```
 
-**Note**: Tests require Docker to be running as they use LocalStack for AWS service integration testing.
+The SQS, SNS, EventBridge, S3 and DynamoDB integration tests run against one of two AWS backends, picked by the
+`GOA_TEST_BACKEND` environment variable:
+
+| `GOA_TEST_BACKEND` | Backend | Needs |
+|---|---|---|
+| `inmemoryaws` (default) | [InMemoryAws](https://github.com/justeattakeaway/InMemoryAws), in process. The Lambda tests are skipped, as it doesn't emulate Lambda. | Nothing |
+| `floci` | [Floci](https://github.com/floci-io/floci), in a container per test assembly, with SigV4 signature verification on for every service. Runs the Lambda tests too. | Docker |
+
+```bash
+dotnet test                              # InMemoryAws
+GOA_TEST_BACKEND=floci dotnet test       # Floci
+```
+
+CI runs the suite against both. With Floci you can also point the tests at an instance that is already running
+instead of starting one per test assembly, and pick another image:
+
+```bash
+docker run -d -p 4566:4566 -e FLOCI_AUTH_VALIDATE_SIGNATURES=true floci/floci:2.7.0
+GOA_TEST_BACKEND=floci GOA_TEST_FLOCI_ENDPOINT=http://localhost:4566 dotnet test
+GOA_TEST_BACKEND=floci GOA_TEST_FLOCI_IMAGE=floci/floci:nightly dotnet test
+```
+
+The benchmarks always run against Floci over HTTP, so they need Docker.
 
 ## Project Conventions
 
@@ -48,7 +69,7 @@ dotnet test
 
 ### Testing
 - Write unit tests for new functionality
-- Use LocalStack for integration tests with AWS services
+- Write integration tests against `AwsTestBackend` (in `tests/Clients/Goa.Clients.Testing`), not a particular emulator, so they run on both backends: build the real Goa client with the backend's service URL and `ConnectGoaClient`, and set up resources with an AWS SDK client from `ConfigureSdk` (see any `*TestFixture` under `tests/Clients`)
 - Ensure all tests pass before submitting PR
 
 ## Pull Request Guidelines

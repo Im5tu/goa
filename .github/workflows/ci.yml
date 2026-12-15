@@ -7,8 +7,18 @@ on:
     branches: [ main ]
 
 jobs:
+  # The suite runs once per AWS backend (see tests/Clients/Goa.Clients.Testing). InMemoryAws runs in process and
+  # needs no Docker, as when the tests run locally; it doesn't emulate Lambda, so the Lambda tests skip there.
+  # Floci is a real emulator over HTTP, in a container per test assembly, with SigV4 verification on for every
+  # service, and it runs Lambda functions in containers of their own.
   build:
+    name: Build and test (${{ matrix.backend }})
     runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [ inmemoryaws, floci ]
 
     steps:
     - name: Checkout code
@@ -27,16 +37,19 @@ jobs:
     - name: Build solution
       run: dotnet build -c Release --no-restore /p:ContinuousIntegrationBuild=true
 
+    # Floci pulls a function's runtime image on its first invocation, which would otherwise eat into the
+    # client's 10 second timeout in the Lambda tests.
+    - name: Pull Lambda runtime image
+      if: matrix.backend == 'floci'
+      run: docker pull public.ecr.aws/lambda/python:3.12
+
     - name: Run tests
       run: dotnet test -c Release --no-build --verbosity normal
       env:
+        GOA_TEST_BACKEND: ${{ matrix.backend }}
         AWS_ACCESS_KEY_ID: test
         AWS_SECRET_ACCESS_KEY: test
         AWS_DEFAULT_REGION: us-east-1
-        LOCALSTACK_ENDPOINT: http://localhost:4566
-        # The LocalStack image refuses to start without an activated licence, and the
-        # fixtures forward this into each container they build.
-        LOCALSTACK_AUTH_TOKEN: ${{ secrets.LOCALSTACK_AUTH_TOKEN }}
 
     - name: List generated packages
       run: find artifacts/package/release -name "*.nupkg" -type f

@@ -52,9 +52,10 @@
     <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="10.0.11" />
 
     <!-- Testing -->
+    <PackageVersion Include="InMemoryAws" Version="2.0.2" />
     <PackageVersion Include="Moq" Version="4.20.72" />
-    <PackageVersion Include="Testcontainers" Version="4.14.0" />
-    <PackageVersion Include="Testcontainers.LocalStack" Version="4.14.0" />
+    <PackageVersion Include="Testcontainers" Version="4.17.0" />
+    <PackageVersion Include="Floci.Testcontainers.Aws" Version="1.1.0" />
     <PackageVersion Include="TUnit" Version="1.65.51" />
 
     <!-- Build tooling -->

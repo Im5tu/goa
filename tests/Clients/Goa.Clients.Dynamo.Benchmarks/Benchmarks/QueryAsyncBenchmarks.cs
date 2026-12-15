@@ -35,14 +35,14 @@ public class BenchmarkEntity
 [GroupBenchmarksBy(BenchmarkLogicalGroupRule.ByCategory), Orderer(SummaryOrderPolicy.FastestToSlowest)]
 public class QueryAsyncBenchmarks
 {
-    private LocalStackFixture _fixture = null!;
+    private FlociFixture _fixture = null!;
 
     [GlobalSetup]
     public void Setup()
     {
         DynamoReaderRegistration.Initialize();
 
-        _fixture = new LocalStackFixture();
+        _fixture = new FlociFixture();
         _fixture.StartAsync().GetAwaiter().GetResult();
 
         // Seed items for query benchmarks

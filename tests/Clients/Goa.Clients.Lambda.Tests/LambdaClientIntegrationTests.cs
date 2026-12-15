@@ -6,6 +6,7 @@ using Goa.Clients.Lambda.Operations.InvokeDryRun;
 
 namespace Goa.Clients.Lambda.Tests;
 
+[RequiresLambda]
 [ClassDataSource<LambdaTestFixture>(Shared = SharedType.PerAssembly)]
 public class LambdaClientIntegrationTests
 {
@@ -247,7 +248,7 @@ public class LambdaClientIntegrationTests
         await Assert.That(result.IsError).IsFalse();
         await Assert.That(result.Value.IsSuccess).IsTrue();
         await Assert.That(result.Value.StatusCode).IsEqualTo(200);
-        // LogResult may or may not be present depending on LocalStack implementation
+        // LogResult may or may not be present depending on the emulator
     }
 
     [Test]

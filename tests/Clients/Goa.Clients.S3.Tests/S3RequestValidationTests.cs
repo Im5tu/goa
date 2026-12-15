@@ -5,7 +5,7 @@ using Goa.Clients.S3.Errors;
 namespace Goa.Clients.S3.Tests;
 
 /// <summary>
-/// Pure unit tests for bucket name and object key validation. These do not require LocalStack.
+/// Pure unit tests for bucket name and object key validation. These need no AWS backend.
 /// </summary>
 public class S3RequestValidationTests
 {

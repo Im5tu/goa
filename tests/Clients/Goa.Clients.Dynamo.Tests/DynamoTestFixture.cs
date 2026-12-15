@@ -1,15 +1,18 @@
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
-using Amazon.Runtime;
-using Goa.Clients.Core.Configuration;
+using Goa.Clients.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using TUnit.Core.Interfaces;
 
 namespace Goa.Clients.Dynamo.Tests;
 
+/// <summary>
+/// A real <see cref="IDynamoClient"/> connected to the test backend <c>GOA_TEST_BACKEND</c> selects
+/// (see <see cref="AwsTestBackend"/>).
+/// </summary>
 public class DynamoTestFixture : IAsyncInitializer, IAsyncDisposable
 {
-    private LocalStackFixture _localStack = null!;
+    private AwsTestBackend _aws = null!;
     private ServiceProvider _serviceProvider = null!;
 
     public IDynamoClient DynamoClient { get; private set; } = null!;
@@ -17,96 +20,46 @@ public class DynamoTestFixture : IAsyncInitializer, IAsyncDisposable
 
     public async Task InitializeAsync()
     {
-        _localStack = new LocalStackFixture();
-        await _localStack.InitializeAsync();
+        _aws = await AwsTestBackend.StartAsync(AwsService.DynamoDb);
 
         var services = new ServiceCollection();
 
         services.AddLogging();
-        services.AddStaticCredentials("test", "test");
         services.AddDynamoDB(config =>
         {
-            config.ServiceUrl = _localStack.ServiceUrl;
-            config.Region = "us-east-1";
+            config.ServiceUrl = _aws.GetServiceUrl(AwsService.DynamoDb);
+            config.Region = _aws.Region;
         });
+        _aws.ConnectGoaClient(services, nameof(DynamoServiceClient), AwsService.DynamoDb);
 
         _serviceProvider = services.BuildServiceProvider();
         DynamoClient = _serviceProvider.GetRequiredService<IDynamoClient>();
 
-        await CreateTestTableAsync();
-    }
-
-    private async Task CreateTestTableAsync()
-    {
-        var tempClient = new AmazonDynamoDBClient(new BasicAWSCredentials("XXX", "XXX"), new AmazonDynamoDBConfig
-        {
-            ServiceURL = _localStack.ServiceUrl,
-            UseHttp = true
-        });
-
-        var createTableRequest = new CreateTableRequest
+        // The AWS SDK sets up the table, so the tests check Goa against what the SDK creates.
+        using var sdkClient = new AmazonDynamoDBClient(
+            _aws.SdkCredentials, _aws.ConfigureSdk(new AmazonDynamoDBConfig(), AwsService.DynamoDb));
+        await sdkClient.CreateTableAsync(new CreateTableRequest
         {
             TableName = TestTableName,
-            KeySchema = new List<KeySchemaElement>
-            {
+            KeySchema =
+            [
                 new KeySchemaElement("pk", KeyType.HASH),
                 new KeySchemaElement("sk", KeyType.RANGE)
-            },
-            AttributeDefinitions = new List<AttributeDefinition>
-            {
+            ],
+            AttributeDefinitions =
+            [
                 new AttributeDefinition("pk", ScalarAttributeType.S),
                 new AttributeDefinition("sk", ScalarAttributeType.S)
-            },
+            ],
             BillingMode = BillingMode.PAY_PER_REQUEST
-        };
-
-        try
-        {
-            await tempClient.CreateTableAsync(createTableRequest);
-        }
-        catch (Exception ex)
-        {
-            throw new InvalidOperationException($"Failed to create test table: {ex.Message}", ex);
-        }
-        finally
-        {
-            tempClient.Dispose();
-        }
+        });
     }
 
     public async ValueTask DisposeAsync()
     {
-        try
-        {
-            var tempClient = new AmazonDynamoDBClient(new BasicAWSCredentials("XXX", "XXX"), new AmazonDynamoDBConfig
-            {
-                ServiceURL = _localStack.ServiceUrl,
-                UseHttp = true
-            });
-
-            try
-            {
-                await tempClient.DeleteTableAsync(TestTableName);
-            }
-            finally
-            {
-                tempClient.Dispose();
-            }
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Warning: Failed to delete test table: {ex.Message}");
-        }
-
-        try
-        {
-            await _localStack.DisposeAsync();
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Warning: Failed to dispose LocalStack: {ex.Message}");
-        }
         _serviceProvider?.Dispose();
+        if (_aws is not null)
+            await _aws.DisposeAsync();
         GC.SuppressFinalize(this);
     }
 }

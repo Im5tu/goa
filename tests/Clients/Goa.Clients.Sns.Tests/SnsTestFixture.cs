@@ -1,15 +1,20 @@
-using Amazon.Runtime;
 using Amazon.SimpleNotificationService;
-using Amazon.SimpleNotificationService.Model;
-using Goa.Clients.Core.Configuration;
+using Goa.Clients.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using TUnit.Core.Interfaces;
 
 namespace Goa.Clients.Sns.Tests;
 
+/// <summary>
+/// A real <see cref="ISnsClient"/> connected to the test backend <c>GOA_TEST_BACKEND</c> selects
+/// (see <see cref="AwsTestBackend"/>).
+/// </summary>
 public class SnsTestFixture : IAsyncInitializer, IAsyncDisposable
 {
-    private LocalStackFixture _localStack = null!;
+    // The name AddSns registers the client's HttpClient under (SnsServiceClient is internal).
+    private const string HttpClientName = "SnsServiceClient";
+
+    private AwsTestBackend _aws = null!;
     private ServiceProvider _serviceProvider = null!;
 
     public ISnsClient SnsClient { get; private set; } = null!;
@@ -17,82 +22,32 @@ public class SnsTestFixture : IAsyncInitializer, IAsyncDisposable
 
     public async Task InitializeAsync()
     {
-        _localStack = new LocalStackFixture();
-        await _localStack.InitializeAsync();
+        _aws = await AwsTestBackend.StartAsync(AwsService.Sns);
 
         var services = new ServiceCollection();
 
         services.AddLogging();
-        services.AddStaticCredentials("test", "test");
         services.AddSns(config =>
         {
-            config.ServiceUrl = _localStack.ServiceUrl;
-            config.Region = "us-east-1";
+            config.ServiceUrl = _aws.GetServiceUrl(AwsService.Sns);
+            config.Region = _aws.Region;
         });
+        _aws.ConnectGoaClient(services, HttpClientName, AwsService.Sns);
 
         _serviceProvider = services.BuildServiceProvider();
         SnsClient = _serviceProvider.GetRequiredService<ISnsClient>();
 
-        await CreateTestTopicAsync();
-    }
-
-    private async Task CreateTestTopicAsync()
-    {
-        var tempClient = new AmazonSimpleNotificationServiceClient(new BasicAWSCredentials("XXX", "XXX"), new AmazonSimpleNotificationServiceConfig
-        {
-            ServiceURL = _localStack.ServiceUrl,
-            UseHttp = true
-        });
-
-        var topicName = $"test-topic-{Guid.NewGuid():N}";
-        var createTopicRequest = new CreateTopicRequest
-        {
-            Name = topicName
-        };
-
-        try
-        {
-            var response = await tempClient.CreateTopicAsync(createTopicRequest);
-            TestTopicArn = response.TopicArn;
-        }
-        catch (Exception ex)
-        {
-            throw new InvalidOperationException($"Failed to create test SNS topic: {ex.Message}", ex);
-        }
-        finally
-        {
-            tempClient.Dispose();
-        }
+        // The AWS SDK sets up the topic, so the tests check Goa against what the SDK creates.
+        using var sdkClient = new AmazonSimpleNotificationServiceClient(
+            _aws.SdkCredentials, _aws.ConfigureSdk(new AmazonSimpleNotificationServiceConfig(), AwsService.Sns));
+        TestTopicArn = (await sdkClient.CreateTopicAsync($"test-topic-{Guid.NewGuid():N}")).TopicArn;
     }
 
     public async ValueTask DisposeAsync()
     {
-        try
-        {
-            var tempClient = new AmazonSimpleNotificationServiceClient(new BasicAWSCredentials("XXX", "XXX"), new AmazonSimpleNotificationServiceConfig
-            {
-                ServiceURL = _localStack.ServiceUrl,
-                UseHttp = true
-            });
-
-            try
-            {
-                await tempClient.DeleteTopicAsync(TestTopicArn);
-            }
-            finally
-            {
-                tempClient.Dispose();
-            }
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Warning: Failed to delete test SNS topic: {ex.Message}");
-        }
-
-        if (_localStack != null)
-            await _localStack.DisposeAsync();
-
         _serviceProvider?.Dispose();
+        if (_aws is not null)
+            await _aws.DisposeAsync();
         GC.SuppressFinalize(this);
     }
 }

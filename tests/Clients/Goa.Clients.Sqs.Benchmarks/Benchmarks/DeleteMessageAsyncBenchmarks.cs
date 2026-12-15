@@ -10,13 +10,13 @@ namespace Goa.Clients.Sqs.Benchmarks.Benchmarks;
 [WarmupCount(10), IterationCount(50), InvocationCount(1)]
 public class DeleteMessageAsyncBenchmarks
 {
-    private LocalStackFixture _fixture = null!;
+    private FlociFixture _fixture = null!;
     private ConcurrentQueue<string> _receiptHandles = null!;
 
     [GlobalSetup]
     public void Setup()
     {
-        _fixture = new LocalStackFixture();
+        _fixture = new FlociFixture();
         _fixture.StartAsync().GetAwaiter().GetResult();
         _fixture.SeedMessagesAsync(2000).GetAwaiter().GetResult();
         _receiptHandles = _fixture.PreReceiveMessagesAsync(2000).GetAwaiter().GetResult();

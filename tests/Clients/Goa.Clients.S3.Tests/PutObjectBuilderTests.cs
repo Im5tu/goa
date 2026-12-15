@@ -3,7 +3,7 @@ using Goa.Clients.S3.Operations.PutObject;
 namespace Goa.Clients.S3.Tests;
 
 /// <summary>
-/// Unit tests for <see cref="PutObjectBuilder"/>. These do not require LocalStack.
+/// Unit tests for <see cref="PutObjectBuilder"/>. These need no AWS backend.
 /// </summary>
 public class PutObjectBuilderTests
 {

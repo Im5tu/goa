@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 namespace Goa.Clients.Sqs.Tests;
 
 /// <summary>
-/// Wire-format unit tests: a real SqsServiceClient talks to a fake HTTP handler, so these do not require LocalStack.
+/// Wire-format unit tests: a real SqsServiceClient talks to a fake HTTP handler, so these need no AWS backend.
 /// </summary>
 public class SqsServiceClientWireTests
 {

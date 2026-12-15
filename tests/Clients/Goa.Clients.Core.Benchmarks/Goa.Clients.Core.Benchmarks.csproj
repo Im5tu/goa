@@ -13,7 +13,6 @@
     <PackageReference Include="AWSSDK.SQS" />
     <PackageReference Include="AWSSDK.SecurityToken" />
     <PackageReference Include="Testcontainers" />
-    <PackageReference Include="Testcontainers.LocalStack" />
   </ItemGroup>
 
   <ItemGroup>

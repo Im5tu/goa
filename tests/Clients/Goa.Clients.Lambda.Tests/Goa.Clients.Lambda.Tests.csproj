@@ -8,13 +8,12 @@
         <PackageReference Include="AWSSDK.Lambda" />
         <PackageReference Include="Microsoft.Extensions.Logging.Console" />
         <PackageReference Include="Moq" />
-        <PackageReference Include="Testcontainers.LocalStack" />
         <PackageReference Include="TUnit" />
-        <PackageReference Include="Testcontainers" />
     </ItemGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\..\..\src\Clients\Goa.Clients.Lambda\Goa.Clients.Lambda.csproj" />
+        <ProjectReference Include="..\Goa.Clients.Testing\Goa.Clients.Testing.csproj" />
     </ItemGroup>
 
 </Project>

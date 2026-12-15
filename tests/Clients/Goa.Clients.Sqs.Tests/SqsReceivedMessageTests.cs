@@ -8,7 +8,7 @@ using Moq;
 namespace Goa.Clients.Sqs.Tests;
 
 /// <summary>
-/// Unit tests for the <see cref="SqsReceivedMessage"/> ack handle. These do not require LocalStack.
+/// Unit tests for the <see cref="SqsReceivedMessage"/> ack handle. These need no AWS backend.
 /// </summary>
 public class SqsReceivedMessageTests
 {

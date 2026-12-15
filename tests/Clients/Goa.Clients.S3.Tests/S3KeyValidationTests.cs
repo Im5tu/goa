@@ -24,12 +24,14 @@ public class S3KeyValidationTests
         var services = new ServiceCollection();
 
         services.AddLogging();
-        services.AddStaticCredentials("test", "test");
         services.AddS3(config =>
         {
             config.ServiceUrl = "http://127.0.0.1:1";
             config.Region = "us-east-1";
         });
+        // After the service: the credential chain tries the most recently registered provider first, so
+        // these win over the environment, config files and instance metadata (which would wait on IMDS).
+        services.AddStaticCredentials("test", "test");
 
         return services.BuildServiceProvider();
     }

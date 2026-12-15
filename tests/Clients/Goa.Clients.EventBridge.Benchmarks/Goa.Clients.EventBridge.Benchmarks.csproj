@@ -13,12 +13,11 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.Extensions.Http" />
     <PackageReference Include="Microsoft.Extensions.Logging" />
-    <PackageReference Include="Testcontainers" />
-    <PackageReference Include="Testcontainers.LocalStack" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\Clients\Goa.Clients.EventBridge\Goa.Clients.EventBridge.csproj" />
+    <ProjectReference Include="..\Goa.Clients.Testing\Goa.Clients.Testing.csproj" />
   </ItemGroup>
 
 </Project>

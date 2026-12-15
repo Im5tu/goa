@@ -5,7 +5,7 @@ namespace Goa.Clients.Sqs.Tests.Infrastructure;
 
 /// <summary>
 /// Primary HTTP handler that records every request sent by the SQS client and replies with a canned response,
-/// so the wire format (target header and JSON body) can be asserted without LocalStack.
+/// so the wire format (target header and JSON body) can be asserted without an AWS backend.
 /// </summary>
 public sealed class FakeSqsHttpHandler : HttpMessageHandler
 {
