@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Goa.Clients.Testing;
@@ -16,6 +17,7 @@ public class S3TestFixture : IAsyncInitializer, IAsyncDisposable
     private ServiceProvider _serviceProvider = null!;
     private ServiceProvider _pathStyleServiceProvider = null!;
     private IS3Client _pathStyleClient = null!;
+    private readonly ConcurrentBag<string> _bucketNames = [];
 
     public IS3Client S3Client { get; private set; } = null!;
 
@@ -42,9 +44,36 @@ public class S3TestFixture : IAsyncInitializer, IAsyncDisposable
     {
         // The AWS SDK sets up the bucket, so the tests check Goa against what the SDK creates. Path-style, as an
         // emulator's endpoint has no per-bucket host names.
-        using var sdkClient = new AmazonS3Client(
-            _aws.SdkCredentials, _aws.ConfigureSdk(new AmazonS3Config { ForcePathStyle = true }, AwsService.S3));
+        using var sdkClient = CreateSdkClient();
         await sdkClient.PutBucketAsync(new PutBucketRequest { BucketName = bucketName });
+        _bucketNames.Add(bucketName);
+    }
+
+    private AmazonS3Client CreateSdkClient() =>
+        new(_aws.SdkCredentials, _aws.ConfigureSdk(new AmazonS3Config { ForcePathStyle = true }, AwsService.S3));
+
+    private async Task DeleteBucketAsync(string bucketName)
+    {
+        using var sdkClient = CreateSdkClient();
+        string? continuationToken = null;
+        do
+        {
+            var objects = await sdkClient.ListObjectsV2Async(new ListObjectsV2Request
+            {
+                BucketName = bucketName,
+                ContinuationToken = continuationToken
+            });
+
+            foreach (var s3Object in objects.S3Objects ?? [])
+            {
+                await sdkClient.DeleteObjectAsync(bucketName, s3Object.Key);
+            }
+
+            continuationToken = objects.IsTruncated == true ? objects.NextContinuationToken : null;
+        }
+        while (continuationToken is not null);
+
+        await sdkClient.DeleteBucketAsync(bucketName);
     }
 
     private ServiceProvider BuildServiceProvider(bool forcePathStyle)
@@ -68,7 +97,14 @@ public class S3TestFixture : IAsyncInitializer, IAsyncDisposable
         _serviceProvider?.Dispose();
         _pathStyleServiceProvider?.Dispose();
         if (_aws is not null)
+        {
+            foreach (var bucketName in _bucketNames)
+            {
+                await AwsTestBackend.TryCleanUpAsync($"test bucket {bucketName}", () => DeleteBucketAsync(bucketName));
+            }
+
             await _aws.DisposeAsync();
+        }
         GC.SuppressFinalize(this);
     }
 }

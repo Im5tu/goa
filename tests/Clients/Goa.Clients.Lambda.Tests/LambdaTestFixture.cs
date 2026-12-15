@@ -47,7 +47,12 @@ public class LambdaTestFixture : IAsyncInitializer, IAsyncDisposable
 
     private async Task CreateTestFunctionAsync()
     {
-        var tempClient = new AmazonLambdaClient(_aws.SdkCredentials, _aws.ConfigureSdk(new AmazonLambdaConfig(), AwsService.Lambda));
+        // Floci starts a function's container on its first invocation, pulling the runtime image first if it isn't
+        // there yet: longer than the Goa client's 10 second timeout allows. The warm-up below makes that invocation,
+        // so this client waits as long as Floci may take to pull (5 minutes).
+        var tempClient = new AmazonLambdaClient(
+            _aws.SdkCredentials,
+            _aws.ConfigureSdk(new AmazonLambdaConfig { Timeout = TimeSpan.FromMinutes(6) }, AwsService.Lambda));
 
         // Create a simple Python function that echoes the input
         var functionCode = @"
@@ -88,6 +93,8 @@ def lambda_handler(event, context):
                 })).State;
                 await Task.Delay(TimeSpan.FromSeconds(2));
             } while (status != State.Active && counter-- > 0);
+
+            await tempClient.InvokeAsync(new InvokeRequest { FunctionName = TestFunctionName, Payload = "{}" });
         }
         catch (Exception ex)
         {

@@ -23,7 +23,7 @@ public class FlociFixture : IAsyncDisposable
 
     public async Task StartAsync()
     {
-        _floci = await FlociBackend.StartFlociAsync(AwsService.Sqs);
+        _floci = await FlociBackend.StartFlociContainerAsync(AwsService.Sqs);
         ServiceUrl = _floci.GetServiceUrl(AwsService.Sqs).TrimEnd('/');
 
         AwsSdkClient = new AmazonSQSClient(
@@ -75,7 +75,8 @@ public class FlociFixture : IAsyncDisposable
                         Entries = batch
                     });
 
-                    if (response.Failed.Count == 0)
+                    // Floci leaves Failed out when nothing failed, and the AWS SDK (v4) then leaves it null.
+                    if (response.Failed is not { Count: > 0 })
                         break;
 
                     if (attempt == 4)

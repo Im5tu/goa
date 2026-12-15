@@ -100,6 +100,24 @@ public abstract class AwsTestBackend : IAsyncDisposable
         return config;
     }
 
+    /// <summary>
+    /// Deletes something a fixture created. A Floci that <c>GOA_TEST_FLOCI_ENDPOINT</c> names outlives the test run,
+    /// so whatever a run leaves there piles up. A failure is written out rather than thrown, so it can't hide how the
+    /// tests went.
+    /// </summary>
+    public static async Task TryCleanUpAsync(string description, Func<Task> cleanup)
+    {
+        ArgumentNullException.ThrowIfNull(cleanup);
+        try
+        {
+            await cleanup();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Warning: couldn't delete {description}: {ex.Message}");
+        }
+    }
+
     /// <summary>Routes the Goa client's named HttpClient to this backend, when it isn't reached over the network.</summary>
     protected abstract void ConnectHttpClient(IServiceCollection services, string httpClientName, AwsService service);
 

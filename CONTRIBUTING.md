@@ -46,12 +46,21 @@ CI runs the suite against both. With Floci you can also point the tests at an in
 instead of starting one per test assembly, and pick another image:
 
 ```bash
-docker run -d -p 4566:4566 -e FLOCI_AUTH_VALIDATE_SIGNATURES=true floci/floci:2.7.0
+docker run -d -p 4566:4566 -v /var/run/docker.sock:/var/run/docker.sock \
+  -e FLOCI_AUTH_VALIDATE_SIGNATURES=true -e FLOCI_DOCKER_RESOURCE_NAMESPACE=goa-tests floci/floci:2.7.0
 GOA_TEST_BACKEND=floci GOA_TEST_FLOCI_ENDPOINT=http://localhost:4566 dotnet test
 GOA_TEST_BACKEND=floci GOA_TEST_FLOCI_IMAGE=floci/floci:nightly dotnet test
 ```
 
-The benchmarks always run against Floci over HTTP, so they need Docker.
+Floci runs each Lambda function in a container of its own, so it needs the Docker socket for the Lambda tests. The
+resource namespace keeps it from removing the Lambda containers of any other Floci on the same Docker host when it
+starts. If only root can use the socket, add `-e FLOCI_RUN_AS_ROOT=true`
+([Floci's Docker configuration](https://github.com/floci-io/floci/blob/main/docs/configuration/docker.md)). On a Floci
+that is already running, each fixture deletes the resources it created when it is done. The first Lambda test run
+pulls the function runtime image (`public.ecr.aws/lambda/python:3.12`), which makes its setup slower.
+
+The benchmarks always run against Floci over HTTP, each in a container of its own (`GOA_TEST_FLOCI_ENDPOINT` doesn't
+apply to them), so they need Docker.
 
 ## Project Conventions
 

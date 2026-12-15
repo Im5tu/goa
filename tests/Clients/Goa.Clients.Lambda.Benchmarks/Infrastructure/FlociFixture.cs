@@ -23,7 +23,7 @@ public class FlociFixture : IAsyncDisposable
 
     public async Task StartAsync()
     {
-        _floci = await FlociBackend.StartFlociAsync(AwsService.Lambda);
+        _floci = await FlociBackend.StartFlociContainerAsync(AwsService.Lambda);
         ServiceUrl = _floci.GetServiceUrl(AwsService.Lambda).TrimEnd('/');
 
         AwsSdkClient = new AmazonLambdaClient(
@@ -83,12 +83,34 @@ public class FlociFixture : IAsyncDisposable
                 FunctionName = FunctionName
             });
 
-            if (config.State == State.Active) return;
+            if (config.State == State.Active)
+            {
+                await WarmUpAsync();
+                return;
+            }
 
             await Task.Delay(2000);
         }
 
         throw new TimeoutException($"Lambda function '{FunctionName}' did not reach Active state within 20 seconds.");
+    }
+
+    /// <summary>
+    /// Invokes the function once. Floci starts a function's container on its first invocation, pulling the runtime
+    /// image first if it isn't there yet, which takes longer than the Goa client's 10 second timeout allows. This
+    /// client waits as long as Floci may take to pull (5 minutes), and no measured call pays for the cold start.
+    /// </summary>
+    private async Task WarmUpAsync()
+    {
+        using var client = new AmazonLambdaClient(
+            new BasicAWSCredentials("test", "test"),
+            new AmazonLambdaConfig
+            {
+                ServiceURL = ServiceUrl,
+                AuthenticationRegion = "us-east-1",
+                Timeout = TimeSpan.FromMinutes(6)
+            });
+        await client.InvokeAsync(new InvokeRequest { FunctionName = FunctionName, Payload = "{}" });
     }
 
     public async ValueTask DisposeAsync()

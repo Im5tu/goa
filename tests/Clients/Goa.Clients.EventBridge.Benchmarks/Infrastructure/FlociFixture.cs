@@ -20,7 +20,7 @@ public class FlociFixture : IAsyncDisposable
 
     public async Task StartAsync()
     {
-        _floci = await FlociBackend.StartFlociAsync(AwsService.EventBridge);
+        _floci = await FlociBackend.StartFlociContainerAsync(AwsService.EventBridge);
         ServiceUrl = _floci.GetServiceUrl(AwsService.EventBridge).TrimEnd('/');
 
         AwsSdkClient = new AmazonEventBridgeClient(

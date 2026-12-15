@@ -48,7 +48,15 @@ public class EventBridgeTestFixture : IAsyncInitializer, IAsyncDisposable
     {
         _serviceProvider?.Dispose();
         if (_aws is not null)
+        {
+            await AwsTestBackend.TryCleanUpAsync($"test event bus {TestEventBusName}", async () =>
+            {
+                using var sdkClient = new AmazonEventBridgeClient(
+                    _aws.SdkCredentials, _aws.ConfigureSdk(new AmazonEventBridgeConfig(), AwsService.EventBridge));
+                await sdkClient.DeleteEventBusAsync(new DeleteEventBusRequest { Name = TestEventBusName });
+            });
             await _aws.DisposeAsync();
+        }
         GC.SuppressFinalize(this);
     }
 }

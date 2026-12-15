@@ -59,7 +59,15 @@ public class DynamoTestFixture : IAsyncInitializer, IAsyncDisposable
     {
         _serviceProvider?.Dispose();
         if (_aws is not null)
+        {
+            await AwsTestBackend.TryCleanUpAsync($"test table {TestTableName}", async () =>
+            {
+                using var sdkClient = new AmazonDynamoDBClient(
+                    _aws.SdkCredentials, _aws.ConfigureSdk(new AmazonDynamoDBConfig(), AwsService.DynamoDb));
+                await sdkClient.DeleteTableAsync(TestTableName);
+            });
             await _aws.DisposeAsync();
+        }
         GC.SuppressFinalize(this);
     }
 }

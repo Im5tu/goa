@@ -32,22 +32,32 @@ public sealed class FlociBackend : AwsTestBackend
     public override AwsTestBackendKind Kind => AwsTestBackendKind.Floci;
 
     /// <summary>
-    /// Starts Floci, or connects to the one <see cref="EndpointVariable"/> names. A Lambda function runs in a
-    /// container of its own, so asking for <see cref="AwsService.Lambda"/> gives Floci the Docker socket.
+    /// Connects to the Floci <see cref="EndpointVariable"/> names, or starts one as
+    /// <see cref="StartFlociContainerAsync"/> does. A Floci that is already running is shared: a fixture deletes what
+    /// it creates there (see <see cref="AwsTestBackend.TryCleanUpAsync"/>).
+    /// </summary>
+    public static Task<FlociBackend> StartFlociAsync(params AwsService[] services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        var endpoint = Environment.GetEnvironmentVariable(EndpointVariable);
+        return string.IsNullOrWhiteSpace(endpoint)
+            ? StartFlociContainerAsync(services)
+            : Task.FromResult(new FlociBackend(null, endpoint.TrimEnd('/') + "/"));
+    }
+
+    /// <summary>
+    /// Starts a Floci of its own, whatever <see cref="EndpointVariable"/> says: for the benchmarks, which need a clean
+    /// Floci with nothing else running against it. A Lambda function runs in a container of its own, so asking for
+    /// <see cref="AwsService.Lambda"/> gives Floci the Docker socket.
     /// </summary>
     /// <remarks>
     /// The module gives each container a resource namespace of its own (without one, Floci would remove other Floci
     /// instances' Lambda containers on startup), and removes the containers it started when disposed.
     /// </remarks>
-    public static async Task<FlociBackend> StartFlociAsync(params AwsService[] services)
+    public static async Task<FlociBackend> StartFlociContainerAsync(params AwsService[] services)
     {
         ArgumentNullException.ThrowIfNull(services);
-
-        var endpoint = Environment.GetEnvironmentVariable(EndpointVariable);
-        if (!string.IsNullOrWhiteSpace(endpoint))
-        {
-            return new FlociBackend(null, endpoint.TrimEnd('/') + "/");
-        }
 
         var builder = new FlociBuilder(Environment.GetEnvironmentVariable(ImageVariable) is { Length: > 0 } image ? image : DefaultImage)
             // Verify the SigV4 signature of every request, for every service, as AWS does: the tests then prove

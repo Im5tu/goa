@@ -37,12 +37,6 @@ jobs:
     - name: Build solution
       run: dotnet build -c Release --no-restore /p:ContinuousIntegrationBuild=true
 
-    # Floci pulls a function's runtime image on its first invocation, which would otherwise eat into the
-    # client's 10 second timeout in the Lambda tests.
-    - name: Pull Lambda runtime image
-      if: matrix.backend == 'floci'
-      run: docker pull public.ecr.aws/lambda/python:3.12
-
     - name: Run tests
       run: dotnet test -c Release --no-build --verbosity normal
       env:

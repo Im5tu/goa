@@ -26,7 +26,7 @@ public class FlociFixture : IAsyncDisposable
 
     public async Task StartAsync()
     {
-        _floci = await FlociBackend.StartFlociAsync(AwsService.DynamoDb);
+        _floci = await FlociBackend.StartFlociContainerAsync(AwsService.DynamoDb);
         ServiceUrl = _floci.GetServiceUrl(AwsService.DynamoDb).TrimEnd('/');
 
         AwsSdkClient = new AmazonDynamoDBClient(

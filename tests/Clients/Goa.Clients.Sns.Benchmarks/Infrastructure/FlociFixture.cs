@@ -22,7 +22,7 @@ public class FlociFixture : IAsyncDisposable
 
     public async Task StartAsync()
     {
-        _floci = await FlociBackend.StartFlociAsync(AwsService.Sns);
+        _floci = await FlociBackend.StartFlociContainerAsync(AwsService.Sns);
         ServiceUrl = _floci.GetServiceUrl(AwsService.Sns).TrimEnd('/');
 
         AwsSdkClient = new AmazonSimpleNotificationServiceClient(

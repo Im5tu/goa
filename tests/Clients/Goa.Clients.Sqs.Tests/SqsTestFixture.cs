@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Amazon.SQS;
 using Amazon.SQS.Model;
 using Goa.Clients.Testing;
@@ -15,6 +16,7 @@ public class SqsTestFixture : IAsyncInitializer, IAsyncDisposable
     private AwsTestBackend _aws = null!;
     private ServiceProvider _serviceProvider = null!;
     private AmazonSQSClient _sdkClient = null!;
+    private readonly ConcurrentBag<string> _queueUrls = [];
 
     public ISqsClient SqsClient { get; private set; } = null!;
 
@@ -48,11 +50,17 @@ public class SqsTestFixture : IAsyncInitializer, IAsyncDisposable
             QueueName = $"sqs-test-queue-{Guid.NewGuid():N}"
         });
 
+        _queueUrls.Add(response.QueueUrl);
         return response.QueueUrl;
     }
 
     public async ValueTask DisposeAsync()
     {
+        foreach (var queueUrl in _queueUrls)
+        {
+            await AwsTestBackend.TryCleanUpAsync($"test queue {queueUrl}", () => _sdkClient.DeleteQueueAsync(queueUrl));
+        }
+
         _sdkClient?.Dispose();
         _serviceProvider?.Dispose();
         if (_aws is not null)

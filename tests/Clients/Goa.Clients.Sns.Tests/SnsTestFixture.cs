@@ -47,7 +47,19 @@ public class SnsTestFixture : IAsyncInitializer, IAsyncDisposable
     {
         _serviceProvider?.Dispose();
         if (_aws is not null)
+        {
+            if (TestTopicArn.Length > 0)
+            {
+                await AwsTestBackend.TryCleanUpAsync($"test topic {TestTopicArn}", async () =>
+                {
+                    using var sdkClient = new AmazonSimpleNotificationServiceClient(
+                        _aws.SdkCredentials, _aws.ConfigureSdk(new AmazonSimpleNotificationServiceConfig(), AwsService.Sns));
+                    await sdkClient.DeleteTopicAsync(TestTopicArn);
+                });
+            }
+
             await _aws.DisposeAsync();
+        }
         GC.SuppressFinalize(this);
     }
 }
