@@ -75,7 +75,8 @@ public class FlociFixture : IAsyncDisposable
                         Entries = batch
                     });
 
-                    // Floci leaves Failed out when nothing failed, and the AWS SDK (v4) then leaves it null.
+                    // SQS leaves Failed out of the response when nothing failed (Floci does the same), and the AWS
+                    // SDK (v4) then leaves it null rather than empty.
                     if (response.Failed is not { Count: > 0 })
                         break;
 
