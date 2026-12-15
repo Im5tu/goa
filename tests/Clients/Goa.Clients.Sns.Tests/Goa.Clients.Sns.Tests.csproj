@@ -8,11 +8,11 @@
         <PackageReference Include="AWSSDK.SimpleNotificationService" />
         <PackageReference Include="Moq" />
         <PackageReference Include="TUnit" />
-        <PackageReference Include="Testcontainers" />
     </ItemGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\..\..\src\Clients\Goa.Clients.Sns\Goa.Clients.Sns.csproj" />
+        <ProjectReference Include="..\Goa.Clients.Testing\Goa.Clients.Testing.csproj" />
     </ItemGroup>
 
 </Project>

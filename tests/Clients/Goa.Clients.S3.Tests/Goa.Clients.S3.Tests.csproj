@@ -8,11 +8,11 @@
         <PackageReference Include="AWSSDK.S3" />
         <PackageReference Include="Moq" />
         <PackageReference Include="TUnit" />
-        <PackageReference Include="Testcontainers" />
     </ItemGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\..\..\src\Clients\Goa.Clients.S3\Goa.Clients.S3.csproj" />
+        <ProjectReference Include="..\Goa.Clients.Testing\Goa.Clients.Testing.csproj" />
     </ItemGroup>
 
 </Project>

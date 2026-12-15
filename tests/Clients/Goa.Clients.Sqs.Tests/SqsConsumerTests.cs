@@ -10,7 +10,7 @@ using Moq;
 namespace Goa.Clients.Sqs.Tests;
 
 /// <summary>
-/// Unit tests for <see cref="SqsConsumerExtensions.ConsumeAsync"/>. These do not require LocalStack.
+/// Unit tests for <see cref="SqsConsumerExtensions.ConsumeAsync"/>. These need no AWS backend.
 /// </summary>
 public class SqsConsumerTests
 {

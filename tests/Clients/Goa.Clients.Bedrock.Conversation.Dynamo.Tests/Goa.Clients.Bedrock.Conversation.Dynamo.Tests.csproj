@@ -8,11 +8,11 @@
         <PackageReference Include="AWSSDK.DynamoDBv2" />
         <PackageReference Include="Moq" />
         <PackageReference Include="TUnit" />
-        <PackageReference Include="Testcontainers" />
     </ItemGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\..\..\src\Clients\Goa.Clients.Bedrock.Conversation.Dynamo\Goa.Clients.Bedrock.Conversation.Dynamo.csproj" />
+        <ProjectReference Include="..\Goa.Clients.Testing\Goa.Clients.Testing.csproj" />
     </ItemGroup>
 
 </Project>

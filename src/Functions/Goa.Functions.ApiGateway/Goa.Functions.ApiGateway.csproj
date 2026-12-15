@@ -12,6 +12,8 @@
     <ItemGroup>
         <FrameworkReference Include="Microsoft.AspNetCore.App" />
         <PackageReference Include="System.IdentityModel.Tokens.Jwt" />
+        <!-- Lifts the transitive Microsoft.Bcl.Cryptography past CVE-2026-128145 (see Directory.Packages.props). -->
+        <PackageReference Include="Microsoft.Bcl.Cryptography" />
     </ItemGroup>
 
 </Project>

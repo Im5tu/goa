@@ -7,6 +7,11 @@ namespace Goa.Clients.EventBridge.Serialization;
 /// <summary>
 /// JSON serialization context for EventBridge operations, optimized for AOT compilation.
 /// </summary>
+/// <remarks>
+/// Unset optional members are left out of requests rather than sent as JSON <c>null</c>, as the other Goa
+/// JSON clients do.
+/// </remarks>
+[JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(PutEventsRequest))]
 [JsonSerializable(typeof(PutEventsResponse))]
 [JsonSerializable(typeof(EventEntry))]

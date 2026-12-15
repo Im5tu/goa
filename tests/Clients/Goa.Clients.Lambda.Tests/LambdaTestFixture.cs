@@ -2,17 +2,24 @@ using System.IO.Compression;
 using System.Text;
 using Amazon.Lambda;
 using Amazon.Lambda.Model;
-using Amazon.Runtime;
-using Goa.Clients.Core.Configuration;
+using Goa.Clients.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using TUnit.Core.Interfaces;
 
 namespace Goa.Clients.Lambda.Tests;
 
+/// <summary>
+/// A real <see cref="ILambdaClient"/> and a deployed test function, on the test backend <c>GOA_TEST_BACKEND</c>
+/// selects (see <see cref="AwsTestBackend"/>). InMemoryAws doesn't emulate Lambda, so the tests that use this
+/// are marked <see cref="RequiresLambdaAttribute"/> and skipped there.
+/// </summary>
 public class LambdaTestFixture : IAsyncInitializer, IAsyncDisposable
 {
-    private LocalStackFixture _localStack = null!;
+    // The name AddLambda registers the client's HttpClient under (LambdaServiceClient is internal).
+    private const string HttpClientName = "LambdaServiceClient";
+
+    private AwsTestBackend _aws = null!;
     private ServiceProvider _serviceProvider = null!;
 
     public ILambdaClient LambdaClient { get; private set; } = null!;
@@ -20,18 +27,17 @@ public class LambdaTestFixture : IAsyncInitializer, IAsyncDisposable
 
     public async Task InitializeAsync()
     {
-        _localStack = new LocalStackFixture();
-        await _localStack.InitializeAsync();
+        _aws = await AwsTestBackend.StartAsync(AwsService.Lambda);
 
         var services = new ServiceCollection();
 
         services.AddLogging(b => b.AddConsole());
-        services.AddStaticCredentials("test", "test");
         services.AddLambda(config =>
         {
-            config.ServiceUrl = _localStack.ServiceUrl;
-            config.Region = "us-east-1";
+            config.ServiceUrl = _aws.GetServiceUrl(AwsService.Lambda);
+            config.Region = _aws.Region;
         });
+        _aws.ConnectGoaClient(services, HttpClientName, AwsService.Lambda);
 
         _serviceProvider = services.BuildServiceProvider();
         LambdaClient = _serviceProvider.GetRequiredService<ILambdaClient>();
@@ -41,11 +47,12 @@ public class LambdaTestFixture : IAsyncInitializer, IAsyncDisposable
 
     private async Task CreateTestFunctionAsync()
     {
-        var tempClient = new AmazonLambdaClient(new BasicAWSCredentials("XXX", "XXX"), new AmazonLambdaConfig
-        {
-            ServiceURL = _localStack.ServiceUrl,
-            UseHttp = true
-        });
+        // Floci starts a function's container on its first invocation, pulling the runtime image first if it isn't
+        // there yet: longer than the Goa client's 10 second timeout allows. The warm-up below makes that invocation,
+        // so this client waits as long as Floci may take to pull (5 minutes).
+        var tempClient = new AmazonLambdaClient(
+            _aws.SdkCredentials,
+            _aws.ConfigureSdk(new AmazonLambdaConfig { Timeout = TimeSpan.FromMinutes(6) }, AwsService.Lambda));
 
         // Create a simple Python function that echoes the input
         var functionCode = @"
@@ -61,7 +68,7 @@ def lambda_handler(event, context):
         var createFunctionRequest = new CreateFunctionRequest
         {
             FunctionName = TestFunctionName,
-            Runtime = Runtime.Python39,
+            Runtime = Runtime.Python312,
             Role = "arn:aws:iam::123456789012:role/lambda-role",
             Handler = "lambda_function.lambda_handler",
             Code = new FunctionCode
@@ -86,6 +93,8 @@ def lambda_handler(event, context):
                 })).State;
                 await Task.Delay(TimeSpan.FromSeconds(2));
             } while (status != State.Active && counter-- > 0);
+
+            await tempClient.InvokeAsync(new InvokeRequest { FunctionName = TestFunctionName, Payload = "{}" });
         }
         catch (Exception ex)
         {
@@ -114,11 +123,7 @@ def lambda_handler(event, context):
     {
         try
         {
-            var tempClient = new AmazonLambdaClient(new BasicAWSCredentials("XXX", "XXX"), new AmazonLambdaConfig
-            {
-                ServiceURL = _localStack.ServiceUrl,
-                UseHttp = true
-            });
+            var tempClient = new AmazonLambdaClient(_aws.SdkCredentials, _aws.ConfigureSdk(new AmazonLambdaConfig(), AwsService.Lambda));
 
             try
             {
@@ -134,10 +139,9 @@ def lambda_handler(event, context):
             Console.WriteLine($"Warning: Failed to delete test Lambda function: {ex.Message}");
         }
 
-        if (_localStack != null)
-            await _localStack.DisposeAsync();
-
         _serviceProvider?.Dispose();
+        if (_aws is not null)
+            await _aws.DisposeAsync();
         GC.SuppressFinalize(this);
     }
 }

@@ -25,7 +25,6 @@ public static class FakeSqsClientFactory
             if (loggerProvider is not null)
                 logging.AddProvider(loggerProvider);
         });
-        services.AddStaticCredentials("test", "test");
         services.AddSqs(config =>
         {
             config.ServiceUrl = "http://localhost:4566";
@@ -33,6 +32,9 @@ public static class FakeSqsClientFactory
             configure?.Invoke(config);
         });
         services.AddHttpClient(HttpClientName).ConfigurePrimaryHttpMessageHandler(() => handler);
+        // After the service: the credential chain tries the most recently registered provider first, so
+        // these win over the environment, config files and instance metadata (which would wait on IMDS).
+        services.AddStaticCredentials("test", "test");
 
         var provider = services.BuildServiceProvider();
         client = provider.GetRequiredService<ISqsClient>();

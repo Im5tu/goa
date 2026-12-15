@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+      Shared by the client test and benchmark projects: the AWS backend the integration tests run against
+      (InMemoryAws in process, or Floci in a container), chosen by the GOA_TEST_BACKEND environment variable.
+    -->
+
+    <PropertyGroup>
+        <IsPackable>false</IsPackable>
+        <IsTestProject>false</IsTestProject>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="AWSSDK.Core" />
+        <PackageReference Include="InMemoryAws" />
+        <PackageReference Include="Floci.Testcontainers.Aws" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\src\Clients\Goa.Clients.Core\Goa.Clients.Core.csproj" />
+    </ItemGroup>
+
+</Project>

@@ -87,8 +87,8 @@ internal sealed class RequestSigner
         var time = signingTime ?? DateTime.UtcNow;
         var (region, serviceName) = GetRequestParameters(request);
 
-        // Check if we can complete synchronously (null content or pre-computed payload)
-        if (request.Content is null)
+        // Check if we can complete synchronously (no body or pre-computed payload)
+        if (HasEmptyBody(request))
         {
             var payloadHash = ComputeEmptyPayloadHash();
             var (signature, _) = ComputeSignatureCore(request, time, region, serviceName, credentials, payloadHash);
@@ -105,6 +105,16 @@ internal sealed class RequestSigner
         // Fall back to async for streaming content
         return SignRequestWithCredentialsAsync(request, credentials, time, region, serviceName);
     }
+
+    /// <summary>
+    /// Whether the request has no body to hash: no content, or content of a known length of zero (such as an
+    /// empty object upload). Such content is never read here: <see cref="HttpContent.ReadAsStreamAsync()"/>
+    /// caches the stream it returns, so reading and disposing it would leave a closed stream for any handler
+    /// after the signer that reads the content the same way.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool HasEmptyBody(HttpRequestMessage request) =>
+        request.Content is null || request.Content.Headers.ContentLength == 0;
 
     /// <summary>
     /// Computes hash of empty payload synchronously.
@@ -322,24 +332,26 @@ internal sealed class RequestSigner
             : MeasureCanonicalUri(pathStr);
 
         // Process query parameters with efficient encoding.
-        // NOTE: query values are RFC 3986 encoded once here. If/when an S3 list operation
-        // (e.g. ListObjectsV2) is added, ensure its query string is built pre-encoded so the
-        // signed canonical query matches the value sent on the wire.
+        // Uri.Query is the query as sent on the wire, already percent-encoded (a client builds it with
+        // Uri.EscapeDataString). SigV4 signs each name and value RFC 3986 encoded exactly once, so a
+        // component with a percent escape is decoded before it is encoded (see QueryComponent): encoding
+        // the wire form again would sign "Qualifier=%2524LATEST" for "Qualifier=%24LATEST".
         var rawQuery = request.RequestUri?.Query;
         QueryPart[]? qparts = null;
         char[]? qEncodedBuf = null;
         var canonQueryLen = 0;
+        var qcount = 0;
 
         if (!string.IsNullOrEmpty(rawQuery) && rawQuery!.Length > 1)
         {
             qparts = ArrayPool<QueryPart>.Shared.Rent(CountQueryParams(rawQuery));
-            var qcount = ParseQuery(rawQuery, qparts);
+            qcount = ParseQuery(rawQuery, qparts);
             var totalEncodedChars = 0;
             for (var i = 0; i < qcount; i++)
             {
                 ref var p = ref qparts[i];
-                p.EncNameLen = MeasureRfc3986EncodeLen(rawQuery.AsSpan(p.Ns, p.Nl));
-                p.EncValueLen = MeasureRfc3986EncodeLen(rawQuery.AsSpan(p.Vs, p.Vl));
+                p.EncNameLen = MeasureRfc3986EncodeLen(QueryComponent(rawQuery, p.Ns, p.Nl));
+                p.EncValueLen = MeasureRfc3986EncodeLen(QueryComponent(rawQuery, p.Vs, p.Vl));
                 totalEncodedChars += p.EncNameLen + p.EncValueLen;
             }
             qEncodedBuf = ArrayPool<char>.Shared.Rent(totalEncodedChars);
@@ -348,9 +360,9 @@ internal sealed class RequestSigner
             {
                 ref var p = ref qparts[i];
                 p.EncNameOff = off;
-                off += Rfc3986EncodeTo(rawQuery.AsSpan(p.Ns, p.Nl), qEncodedBuf.AsSpan(off));
+                off += Rfc3986EncodeTo(QueryComponent(rawQuery, p.Ns, p.Nl), qEncodedBuf.AsSpan(off));
                 p.EncValueOff = off;
-                off += Rfc3986EncodeTo(rawQuery.AsSpan(p.Vs, p.Vl), qEncodedBuf.AsSpan(off));
+                off += Rfc3986EncodeTo(QueryComponent(rawQuery, p.Vs, p.Vl), qEncodedBuf.AsSpan(off));
             }
             // In-place insertion sort with external buffer reference - no object allocation
             SortQueryParts(qparts.AsSpan(0, qcount), qEncodedBuf);
@@ -403,7 +415,8 @@ internal sealed class RequestSigner
         }
         else
         {
-            pos += WriteCanonicalQuery(canonical.Slice(pos), qparts, qEncodedBuf);
+            // Only the parsed parameters: the pooled array is usually longer, and the rest of it is stale.
+            pos += WriteCanonicalQuery(canonical.Slice(pos), qparts.AsSpan(0, qcount), qEncodedBuf);
             canonical[pos++] = '\n';
         }
 
@@ -511,11 +524,9 @@ internal sealed class RequestSigner
     /// </summary>
     private static ValueTask<Sha256Hash> ComputePayloadHashAsync(HttpRequestMessage request)
     {
-        if (request.Content is null)
+        if (HasEmptyBody(request))
         {
-            Span<byte> hash = stackalloc byte[32];
-            SHA256.HashData(ReadOnlySpan<byte>.Empty, hash);
-            return ValueTask.FromResult(Sha256Hash.FromBytes(hash));
+            return ValueTask.FromResult(ComputeEmptyPayloadHash());
         }
 
         // Check for pre-computed payload option first - can complete synchronously
@@ -619,6 +630,17 @@ internal sealed class RequestSigner
         }
     }
 
+    /// <summary>
+    /// A query name or value as it was before it was percent-encoded for the wire, ready to be RFC 3986 encoded
+    /// for the canonical request. Only a component that holds an escape is decoded (and allocates); '+' is left
+    /// as it is, as AWS reads it literally rather than as a space.
+    /// </summary>
+    private static ReadOnlySpan<char> QueryComponent(string query, int start, int length)
+    {
+        var component = query.AsSpan(start, length);
+        return component.Contains('%') ? Uri.UnescapeDataString(component) : component;
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int CountQueryParams(string query)
     {
@@ -648,7 +670,7 @@ internal sealed class RequestSigner
         return idx;
     }
 
-    private static int WriteCanonicalQuery(Span<char> dest, QueryPart[] parts, char[] encBuf)
+    private static int WriteCanonicalQuery(Span<char> dest, ReadOnlySpan<QueryPart> parts, char[] encBuf)
     {
         var pos = 0;
         for (var i = 0; i < parts.Length; i++)

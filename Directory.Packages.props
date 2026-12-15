@@ -21,6 +21,12 @@
     <!-- Core -->
     <PackageVersion Include="ErrorOr" Version="2.1.1" />
     <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.22.0" />
+    <!--
+      Not used directly: pins the version System.IdentityModel.Tokens.Jwt brings in. Every
+      Microsoft.IdentityModel.Tokens release (through 8.25.0) still asks for only >= 10.0.2, and 10.0.0-10.0.15
+      have a high-severity DoS (CVE-2026-128145, GHSA-jhxf-6qff-p2jg). Drop it once IdentityModel requires >= 10.0.16.
+    -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
 
     <!--
       Microsoft.CodeAnalysis
@@ -46,9 +52,10 @@
     <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="10.0.11" />
 
     <!-- Testing -->
+    <PackageVersion Include="InMemoryAws" Version="2.0.2" />
     <PackageVersion Include="Moq" Version="4.20.72" />
-    <PackageVersion Include="Testcontainers" Version="4.14.0" />
-    <PackageVersion Include="Testcontainers.LocalStack" Version="4.14.0" />
+    <PackageVersion Include="Testcontainers" Version="4.17.0" />
+    <PackageVersion Include="Floci.Testcontainers.Aws" Version="1.1.0" />
     <PackageVersion Include="TUnit" Version="1.65.51" />
 
     <!-- Build tooling -->

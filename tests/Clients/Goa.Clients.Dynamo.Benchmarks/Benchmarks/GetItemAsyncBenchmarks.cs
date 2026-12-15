@@ -11,12 +11,12 @@ namespace Goa.Clients.Dynamo.Benchmarks.Benchmarks;
 [MemoryDiagnoser, GroupBenchmarksBy(BenchmarkLogicalGroupRule.ByCategory), Orderer(SummaryOrderPolicy.FastestToSlowest)]
 public class GetItemAsyncBenchmarks
 {
-    private LocalStackFixture _fixture = null!;
+    private FlociFixture _fixture = null!;
 
     [GlobalSetup]
     public void Setup()
     {
-        _fixture = new LocalStackFixture();
+        _fixture = new FlociFixture();
         _fixture.StartAsync().GetAwaiter().GetResult();
 
         // Seed one item for "hit" benchmarks

@@ -8,14 +8,14 @@ namespace Goa.Clients.Lambda.Benchmarks.Benchmarks;
 [MemoryDiagnoser, GroupBenchmarksBy(BenchmarkLogicalGroupRule.ByCategory), Orderer(SummaryOrderPolicy.FastestToSlowest)]
 public class InvokeSynchronousAsyncBenchmarks
 {
-    private LocalStackFixture _fixture = null!;
+    private FlociFixture _fixture = null!;
     private string _smallPayload = null!;
     private string _mediumPayload = null!;
 
     [GlobalSetup]
     public void Setup()
     {
-        _fixture = new LocalStackFixture();
+        _fixture = new FlociFixture();
         _fixture.StartAsync().GetAwaiter().GetResult();
         _smallPayload = """{"message": "hello world"}""";
         _mediumPayload = GenerateMediumPayload();

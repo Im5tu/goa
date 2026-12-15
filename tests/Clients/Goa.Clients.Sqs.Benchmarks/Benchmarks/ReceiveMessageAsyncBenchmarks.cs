@@ -8,12 +8,12 @@ namespace Goa.Clients.Sqs.Benchmarks.Benchmarks;
 [MemoryDiagnoser, GroupBenchmarksBy(BenchmarkLogicalGroupRule.ByCategory), Orderer(SummaryOrderPolicy.FastestToSlowest)]
 public class ReceiveMessageAsyncBenchmarks
 {
-    private LocalStackFixture _fixture = null!;
+    private FlociFixture _fixture = null!;
 
     [GlobalSetup]
     public void Setup()
     {
-        _fixture = new LocalStackFixture();
+        _fixture = new FlociFixture();
         _fixture.StartAsync().GetAwaiter().GetResult();
         _fixture.SeedMessagesAsync(1000).GetAwaiter().GetResult();
     }
