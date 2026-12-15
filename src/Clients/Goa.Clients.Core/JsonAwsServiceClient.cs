@@ -27,6 +27,18 @@ public abstract class JsonAwsServiceClient<T> : AwsServiceClient<T> where T : Aw
     protected static readonly MediaTypeHeaderValue JsonContentType = new("application/x-amz-json-1.0");
 
     /// <summary>
+    /// AWS JSON 1.1 content type, for the services on the <c>awsJson1_1</c> protocol (such as EventBridge).
+    /// </summary>
+    protected static readonly MediaTypeHeaderValue Json11ContentType = new("application/x-amz-json-1.1");
+
+    /// <summary>
+    /// The content type of this client's requests: <see cref="JsonContentType"/> (AWS JSON 1.0) unless the service
+    /// speaks another protocol version. AWS routes a request by its protocol, so a service on AWS JSON 1.1 doesn't
+    /// recognise its operations in a request sent as 1.0.
+    /// </summary>
+    protected virtual MediaTypeHeaderValue ContentType => JsonContentType;
+
+    /// <summary>
     /// Initializes a new instance of the JsonAwsServiceClient class.
     /// </summary>
     /// <param name="httpClientFactory">Factory for creating HTTP clients.</param>
@@ -54,7 +66,7 @@ public abstract class JsonAwsServiceClient<T> : AwsServiceClient<T> where T : Aw
     {
         if (request is null || method == HttpMethod.Get)
         {
-            using var requestMessage = CreateRequestMessage(method, requestUri, content: null, JsonContentType, headers);
+            using var requestMessage = CreateRequestMessage(method, requestUri, content: null, ContentType, headers);
             using var response = await SendAsync(requestMessage, target, cancellationToken);
             return await ProcessJsonResponseAsync<TResponse>(response, cancellationToken);
         }
@@ -73,7 +85,7 @@ public abstract class JsonAwsServiceClient<T> : AwsServiceClient<T> where T : Aw
             JsonSerializer.Serialize(writer, request, typeInfo);
         }
 
-        using var msg = CreateRequestMessage(method, requestUri, bufferWriter, JsonContentType, headers);
+        using var msg = CreateRequestMessage(method, requestUri, bufferWriter, ContentType, headers);
         using var resp = await SendAsync(msg, target, cancellationToken);
         return await ProcessJsonResponseAsync<TResponse>(resp, cancellationToken);
     }

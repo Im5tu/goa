@@ -17,6 +17,9 @@ internal sealed class EventBridgeServiceClient : JsonAwsServiceClient<EventBridg
     {
     }
 
+    // EventBridge is an AWS JSON 1.1 service: it doesn't recognise AWSEvents.* operations sent as 1.0.
+    protected override System.Net.Http.Headers.MediaTypeHeaderValue ContentType => Json11ContentType;
+
     protected override System.Text.Json.Serialization.Metadata.JsonTypeInfo<TValue> ResolveJsonTypeInfo<TValue>()
     {
         return EventBridgeJsonContext.Default.GetTypeInfo(typeof(TValue))
@@ -40,7 +43,7 @@ internal sealed class EventBridgeServiceClient : JsonAwsServiceClient<EventBridg
                 HttpMethod.Post,
             "/",
                 request,
-                "PutEvents",
+                "AWSEvents.PutEvents",
                 cancellationToken);
 
             return ConvertApiResponse(response);
