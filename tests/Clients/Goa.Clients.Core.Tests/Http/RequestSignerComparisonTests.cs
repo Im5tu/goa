@@ -618,7 +618,7 @@ public class RequestSignerComparisonTests
         // for a key that requires percent-encoding including the sub-delimiters S3 leaves literal
         // ('+', '(' , ')' and a space). The S3 client encodes object keys with the same character
         // set the AWS SDKs use, so the canonical URI Goa signs matches AWS exactly. This guards
-        // against signing regressions that LocalStack's lax validation would not catch.
+        // against signing regressions that an emulator which doesn't verify signatures would not catch.
 
         // Arrange
         const string key = "folder name/file+v1 (final).txt";
@@ -722,5 +722,56 @@ public class RequestSignerComparisonTests
 
         // Assert
         await Assert.That(singleEncodedSignature).IsEqualTo(defaultSignature);
+    }
+
+    [Test]
+    [Arguments("$LATEST")]
+    [Arguments("a b/c")]
+    [Arguments("plain")]
+    public async Task RequestSigner_Matches_AwsSdk_For_PercentEncoded_Query_Value(string value)
+    {
+        // A client puts a query value on the wire percent-encoded (Lambda's ?Qualifier=%24LATEST), and Uri.Query
+        // returns it that way. SigV4 signs each value encoded exactly once, so Goa must not encode the wire form
+        // again: it signed "%2524LATEST" here, which AWS (and Floci, with signature validation on) refuse. It also
+        // wrote the whole pooled query-part array into the canonical request ("Qualifier=plain&=&=&=..."), so even
+        // a plain value didn't match.
+
+        // Arrange
+        var awsCredentials = new BasicAWSCredentials("AKIAIOSFODNN7EXAMPLE", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY");
+        var awsRequest = new DefaultRequest(new Amazon.SQS.Model.ListQueuesRequest(), "SQS")
+        {
+            HttpMethod = "GET",
+            Endpoint = new Uri("https://sqs.us-east-1.amazonaws.com/"),
+            ResourcePath = "/",
+        };
+        awsRequest.Parameters["Qualifier"] = value;
+        var awsSigningResult = new AWS4Signer().SignRequest(
+            awsRequest,
+            new AmazonSQSConfig { RegionEndpoint = Amazon.RegionEndpoint.USEast1 },
+            null,
+            awsCredentials.GetCredentials().AccessKey,
+            awsCredentials.GetCredentials().SecretKey);
+
+        var awsTimestamp = awsRequest.Headers["X-Amz-Date"];
+        var awsTime = DateTime.ParseExact(awsTimestamp, "yyyyMMddTHHmmssZ", null, System.Globalization.DateTimeStyles.AdjustToUniversal);
+
+        // Without a session token, so the signed headers match the AWS SDK's.
+        var goaCredentials = new AwsCredentials("AKIAIOSFODNN7EXAMPLE", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", null, DateTime.UtcNow.AddHours(1));
+        var mockCredProvider = new Mock<ICredentialProviderChain>();
+        mockCredProvider.Setup(x => x.GetCredentialsAsync()).ReturnsAsync(ErrorOrFactory.From(goaCredentials));
+        var goaSigner = new RequestSigner(mockCredProvider.Object);
+
+        var goaRequest = new HttpRequestMessage(HttpMethod.Get, $"https://sqs.us-east-1.amazonaws.com/?Qualifier={Uri.EscapeDataString(value)}");
+        goaRequest.Options.Set(HttpOptions.Region, "us-east-1");
+        goaRequest.Options.Set(HttpOptions.Service, "sqs");
+        // Sign the same headers the AWS SDK signed.
+        foreach (var header in awsRequest.Headers.Where(h => !h.Key.Equals("Authorization", StringComparison.OrdinalIgnoreCase)))
+            goaRequest.Headers.TryAddWithoutValidation(header.Key, header.Value);
+
+        // Act
+        var goaSignature = await goaSigner.SignRequestAsync(goaRequest, awsTime);
+
+        // Assert
+        await Assert.That(goaSignature).IsEqualTo(awsSigningResult.Signature);
     }
 }
